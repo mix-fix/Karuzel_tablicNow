@@ -243,18 +243,7 @@ body.dark #shift-indicator {
     .board-row.bottom-row {
         justify-content: flex-start;
     }
-.board-tile {
-    width: 120px;        /* ← фиксированная ширина для всех */
-    height: 70px;        /* ← можно менять, но лучше фиксировать */
-    padding: 18px 0;     /* ← симметрично, чтобы текст был по центру */
-    font-size: 25px;
-    border-radius: 25px;
-    text-align: center;
-    display: flex;       /* ← гарантирует ровное центрирование */
-    justify-content: center;
-    align-items: center;
-    box-sizing: border-box;
-}
+
 
 /* Светлая тема — яркие и читаемые цвета */
 .board-tile.LS,
@@ -397,6 +386,73 @@ body.dark .board-tile.RB { background: #d63c76; color: black; }
     background: #e74c3c;
 }
 
+/* ===== Table colors ===== */
+.ls { background: #7CFF9B; }   /* light green */
+.lb { background: #FF9EB5; }   /* light pink */
+.rs { background: #1E9E55; }   /* dark green */
+.rb { background: #C63A6A; }   /* dark pink */
+
+/* bottom stripe */
+.bottom-line {
+    height: 6px;
+    width: 100%;
+}
+
+/* stripe colors = pair side */
+.line-ls { background: #7CFF9B; }
+.line-lb { background: #FF9EB5; }
+.line-rs { background: #1E9E55; }
+.line-rb { background: #C63A6A; }
+
+/* cell layout */
+.table-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+
+
+.board-tile {
+    width: 120px;
+    height: 70px;
+    position: relative;
+    display: flex;
+    flex-direction: column;      /* 🔑 ВАЖНО */
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 25px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+
+.cell-content {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+}
+
+
+
+.bottom-line {
+    width: 100%;
+    height: 6px;
+    flex-shrink: 0;              /* 🔑 не сжимается */
+}
+
+
+/* цвета полосок */
+.line-ls { background-color: #9be7b3; }  /* светло-зелёный */
+.line-rs { background-color: #2e8b57; }  /* тёмно-зелёный */
+.line-lb { background-color: #f6b3c2; }  /* светло-розовый */
+.line-rb { background-color: #c84c6a; }  /* тёмно-розовый */
+
 
 
 </style>
@@ -466,6 +522,78 @@ body.dark .board-tile.RB { background: #d63c76; color: black; }
 
 
 <script>
+
+const tables = {
+    "1RS": "R31B-82",
+    "2LS": "59-81",
+    "3RB": "R22S-80",
+    "4LS": "58-79",
+    "5RS": "R28B-78",
+    "6LS": "57-77",
+    "7RB": "R23S-76",
+    "8LS": "56-75",
+    "9RS": "R33B-74",
+    "10LS": "55-73",
+    "11RB": "R26S-93",
+    "12LS": "53-54",
+
+    "1LB": "82-R31B",
+    "2LB": "81-59",
+    "3LB": "80-R22S",
+    "4LB": "79-58",
+    "5LB": "78-R28B",
+    "6LB": "77-57",
+    "7LB": "76-R23S",
+    "8LB": "75-56",
+    "9LB": "74-R33B",
+    "10LB": "73-55",
+    "11LS": "93-R26S",
+    "12LB": "54-53",
+	
+	"24LB": "83-60",
+    "23LB": "84-90",
+    "22LB": "85-61",
+    "21LB": "64-R29B",
+    "20LB": "65-50",
+    "19LS": "92-R21S",
+    "18RB": "R25S-51",
+    "17LB": "67-R32B",
+    "16LB": "68-91",
+    "15LB": "69-R35B",
+    "14LB": "70-52",
+    "13LS": "94-R27S",
+
+    "24LS": "60-83",
+    "23LS": "90-84",
+    "22LS": "61-85",
+    "21RS": "R29B-64",
+    "20LS": "50-65",
+    "19RB": "R21S-92",
+    "18LS": "51-R25S",
+    "17RS": "R32B-67",
+    "16LS": "91-68",
+    "15RS": "R35B-69",
+    "14LS": "52-70",
+    "13RB": "R27S-94"
+};
+
+
+function getPairType(key) {
+    const num = key.match(/\d+/)[0];   // 3, 24, 8 ...
+    const side = key.slice(-2);        // LB, RB, LS, RS
+
+    const allSides = ["LB", "LS", "RB", "RS"];
+
+    for (const s of allSides) {
+        const pairKey = num + s;
+        if (pairKey !== key && tables[pairKey]) {
+            return s.toLowerCase();
+        }
+    }
+    return null;
+}
+
+
 
 let lastUpdateTime = 0;
 let lastInputKey = null;
@@ -802,19 +930,51 @@ for (let i = 1; i <= 11; i++) {
     for (let i = top.length - 1; i >= 0; i--) {
         const id = top[i];
         const b = boards[id];
-        const div = document.createElement("div");
-        div.className = `board-tile ${b.state}`;
-        div.textContent = `${id}${b.state} ${b.label || ''}`;
-        topRow.appendChild(div);
+        const key = `${id}${b.state}`;
+const pairType = getPairType(key);
+
+const div = document.createElement("div");
+div.className = `board-tile ${b.state}`;
+
+// контент
+const content = document.createElement("div");
+content.className = "cell-content";
+content.textContent = `${key} ${b.label || ''}`;
+
+// нижняя полоска
+const line = document.createElement("div");
+line.className = "bottom-line line-" + (pairType || b.state.toLowerCase());
+
+div.appendChild(content);
+div.appendChild(line);
+
+topRow.appendChild(div);
+
     }
 
     // Заполняем нижний ряд (слева → направо)
     for (let id of bottom) {
         const b = boards[id];
-        const div = document.createElement("div");
-        div.className = `board-tile ${b.state}`;
-        div.textContent = `${id}${b.state} ${b.label || ''}`;
-        bottomRow.appendChild(div);
+        const key = `${id}${b.state}`;
+const pairType = getPairType(key);
+
+const div = document.createElement("div");
+div.className = `board-tile ${b.state}`;
+
+// контент
+const content = document.createElement("div");
+content.className = "cell-content";
+content.textContent = `${key} ${b.label || ''}`;
+
+// нижняя полоска
+const line = document.createElement("div");
+line.className = "bottom-line line-" + (pairType || b.state.toLowerCase());
+
+div.appendChild(content);
+div.appendChild(line);
+
+bottomRow.appendChild(div);
+
     }
 
     // Сборка структуры
@@ -1448,6 +1608,8 @@ function getShiftStage(now) {
 
     return null;
 }
+
+
 
 
 
